@@ -14,6 +14,20 @@ from __future__ import annotations
 from datetime import date
 
 
+def _is_long_term(acquired: date, sold: date) -> bool:
+    """More than one year: the holding period starts the day after acquisition
+    (Publication 550), so a purchase on the last day of a month starts on the 1st
+    of the next month (Rev. Rul. 66-7, applied in Caspe v. United States,
+    694 F.2d 1116 (8th Cir. 1982)). Sold on or after that start date one year
+    later is long-term; when it is 29 February in a non-leap year, 1 March."""
+    start = date.fromordinal(acquired.toordinal() + 1)
+    try:
+        threshold = start.replace(year=start.year + 1)
+    except ValueError:
+        threshold = date(start.year + 1, 3, 1)
+    return sold >= threshold
+
+
 def check(gain: dict, oa_skill: dict) -> dict:
     rules = oa_skill.get("rules", {})
     base = {"oa_skill": oa_skill.get("slug"), "oa_skill_name": oa_skill.get("name"),
@@ -36,7 +50,7 @@ def check(gain: dict, oa_skill: dict) -> dict:
                 "detail": "Provide acquisition and disposal dates; a day count alone cannot establish more than one calendar year."}
     days = (sold - acquired).days
     # Publication 550: exclude acquisition day, include disposal day.
-    long_term = (sold.year, sold.month, sold.day) > (acquired.year + 1, acquired.month, acquired.day)
+    long_term = _is_long_term(acquired, sold)
     if long_term:
         lt = rules.get("long_term", {})
         niit = rules.get("niit", {})
