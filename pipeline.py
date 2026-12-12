@@ -8,8 +8,8 @@ The flow:
     beancount ledger -> realized gains (FIFO) -> OA MCP (start -> get_skill)
     -> classify short vs long term -> verdict
 
-No API keys, no signup — pure plain-text in, verified tax treatment out. Set
-OA_MCP_TOKEN to pull the live verified rules instead of the bundled ones.
+No API keys, no signup — plain-text ledger in, tax treatment out. Set
+OA_MCP_TOKEN for live MCP rules instead of the bundled sample fixtures.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import sys
 
 import beancount_client
 import cap_gains_check
-from oa_client import OAClient
+from oa_client import OAClient, format_trust
 
 STATUS = {"ok": "✅", "warn": "⚠️ ", "info": "ℹ️ "}
 
@@ -39,7 +39,7 @@ def run(source: str, oa: OAClient) -> None:
         print(f"\n📈  {g['symbol']} · {g['units']:g} units · acquired {g['acquire_date']} → "
               f"sold {g['sell_date']} · gain ${g['gain']:,.2f}")
         v = cap_gains_check.check(g, skill)
-        trust = f"tier {v.get('tier')}" + (f", signed off by {v['verifier']}" if v.get("verifier") else "")
+        trust = format_trust(v, live=oa.live)
         print(f"    OpenAccountants → {v.get('oa_skill_name') or 'capital-gains rules'}  ({trust})")
         print(f"    {STATUS.get(v['status'], '')} {v['headline']}")
         print(f"       {v['detail']}")
@@ -47,7 +47,7 @@ def run(source: str, oa: OAClient) -> None:
 
 def main(argv: list[str]) -> int:
     oa = OAClient()
-    mode = "LIVE" if oa.live else "MOCK (set OA_MCP_TOKEN to use the live verified rules)"
+    mode = "LIVE" if oa.live else "MOCK (bundled sample fixture; set OA_MCP_TOKEN for live MCP rules)"
     print(f"beancount → OpenAccountants · capital-gains demo  [{mode}]")
     here = os.path.dirname(os.path.abspath(__file__))
     source = argv[1] if len(argv) > 1 else os.path.join(here, "samples", "portfolio.beancount")
